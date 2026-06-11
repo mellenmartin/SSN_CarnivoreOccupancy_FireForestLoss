@@ -1,0 +1,244 @@
+ 
+model {
+    
+    # Lambda (change over time) throughout the entire state-space
+    for(s in 1:S){
+    for(t in 2:TT1){
+    lambda[t,s] <- sum(z[,t,s])/sum(z[,t-1,s])
+    }
+    } #s
+    
+    # Proportion of each forest that is occupied each year
+    for(s in 1:S){
+    for(t in 1:TT1){
+    pforest[t,s,1] <- (sum(z[SQFW,t,s]))/length(SQFW)
+    pforest[t,s,2] <- (sum(z[Kern,t,s]))/length(Kern)
+    pforest[t,s,3] <- (sum(z[Sierra,t,s]))/length(Sierra)
+    }
+    }
+    
+    # Differences between 2011-2015 from 2010 by elevational band and with projections; excluding kern plateau
+    for(s in 1:S){      # For each species
+    for(t in 2:TT1){   # For each year after 2010 
+    pchange[t,s,1] <- (sum(z[LowElevNK,t,s])/length(LowElevNK))-(sum(z[LowElevNK,1,s])/length(LowElevNK))
+    pchange[t,s,2] <- (sum(z[MidElevNK,t,s])/length(MidElevNK))-(sum(z[MidElevNK,1,s])/length(MidElevNK))
+    pchange[t,s,3] <- (sum(z[HigElevNK,t,s])/length(HigElevNK))-(sum(z[HigElevNK,1,s])/length(HigElevNK))
+    } #t
+    } #s
+    
+    # Differences between 2011-2015 from 2010 by elevational band and with projections; excluding kern plateau
+    for(s in 1:S){      # For each species
+    for(t in 2:TT1){   # For each year after 2010 
+    pchangeSierra[t,s,1] <- (sum(z[LowElevSierra,t,s])/length(LowElevSierra))-(sum(z[LowElevSierra,1,s])/length(LowElevSierra))
+    pchangeSierra[t,s,2] <- (sum(z[MidElevSierra,t,s])/length(MidElevSierra))-(sum(z[MidElevSierra,1,s])/length(MidElevSierra))
+    pchangeSierra[t,s,3] <- (sum(z[HigElevSierra,t,s])/length(HigElevSierra))-(sum(z[HigElevSierra,1,s])/length(HigElevSierra))
+    } #t
+    } #s
+    
+    # Differences between 2011-2015 from 2010 by elevational band and with projections; excluding kern plateau
+    for(s in 1:S){      # For each species
+    for(t in 2:TT1){   # For each year after 2010 
+    pchangeSQFW[t,s,1] <- (sum(z[LowElevSQFW,t,s])/length(LowElevSQFW))-(sum(z[LowElevSQFW,1,s])/length(LowElevSQFW))
+    pchangeSQFW[t,s,2] <- (sum(z[MidElevSQFW,t,s])/length(MidElevSQFW))-(sum(z[MidElevSQFW,1,s])/length(MidElevSQFW))
+    pchangeSQFW[t,s,3] <- (sum(z[HigElevSQFW,t,s])/length(HigElevSQFW))-(sum(z[HigElevSQFW,1,s])/length(HigElevSQFW))
+    } #t
+    } #s
+    
+    # Derived parameters of detection
+    for (s in 1:4){                     # For each species
+    for (t in 1:TT1){                  # For each year [5 years with cameras (2010-)]; start in 2011 (year 10)
+    det.cam.v[t,s] <- mean(pcam[,t,,,s])
+    det.cam.t[t,s] <- 1-((1-det.cam.v[t,s])^W)
+    } #t
+    for (t in 1:TT1){
+    det.tra.v[t,s] <- mean(ptrack[,t,,,s])
+    det.tra.t[t,s] <- 1-((1-det.tra.v[t,s])^W)
+    } #t
+    } #s
+    
+    # derived averages for summaries
+    for (s in 1:4){                     # For each species
+    #for (t in 1:TT1){                  # For each year [5 years with cameras (2010-)]; start in 2011 (year 10)
+    meandet.cam[s] <- mean(det.cam.v[,s])
+    meandet.track[s] <- mean(det.tra.v[,s])
+    meana0[s] <- mean(a0[,s])
+    #} #t
+    } #t
+    
+    # Derived parameters: Sample and population occupancy, growth rate and turnover
+    for (t in 1:TT1){
+    for (s in 1:4){
+    p.occ[t,s] <- n.occ[t,s]/U        # proportion of occupied sites each year in non-kern
+    n.occ[t,s] <- sum(z[1:U,t,s])    # number of occupied sites non-kern each year
+    meanpsi[t,s] <- mean(psi[,t,s])
+    #meanz[t,s] <- mean(z[1:U,t,s])
+    } #s
+    } #t
+    
+    # Observation model for camera detections
+    for (u in 1:U){                     # For each unit
+    for (r in 1:6){                     # For each station (only 6 cameras)
+    for (t in 1:TT1){                  # For each year [5 years with cameras (2010-)]; start in 2011 (year 10)
+    for (w in 1:W){                     # For each week/check
+    for (s in 1:S){                     # For each species
+    ycams[u,t,r,w,s] ~ dbern(muc[u,t,r,w,s])   # presence/absence each year on cam
+    muc[u,t,r,w,s] <- z[u,t,s]*pcam[u,t,r,w,s]  # true occupancy in the grid cell where camera was placed * probability of detection
+    logit(pcam[u,t,r,w,s]) <- c0cams[t,s] + c1[s]*scancov[u,r,t] + c2[s]*ssdcancov[u,r,t] + c3[s]*prevcamdet[u,t,r,w,s]
+    } #s
+    } #w
+    } #t
+    } #r
+    } #u
+    
+    # Observation model for track plates
+    for (u in 1:U){                   # For each unit
+    for (r in 1:R){                   # For each station
+    for (w in 1:W){                   # For each week/check
+    for (s in 1:S){                   # For each species
+    for (t in 1:TT1){                 # For each year [second half of study]
+    ytracks[u,t,r,w,s] ~ dbern(mut[u,t,r,w,s]) # presence/absence each year
+    mut[u,t,r,w,s] <- z[u,t,s]*ptrack[u,t,r,w,s] # true occupancy * probability of detection
+    logit(ptrack[u,t,r,w,s]) <- b0tracks[t,s] + b1[s]*scancov[u,r,t] + b2[s]*ssdcancov[u,r,t] + b3[s]*prevtrackdet[u,t,r,w,s]
+    } #t
+    } #s
+    } #w
+    } #r
+    } #u
+    
+    # Observation model for camera detections
+    for (u in 1:U){                     # For each unit
+    for (r in 1:6){                     # For each station (only 6 cameras)
+    for (t in 1:TT1){                  # For each year [5 years with cameras (2010-)]; start in 2011 (year 10)
+    for (w in 1:W){                     # For each week/check
+    for (s in 1:S){                     # For each species
+    ycams2500[u,t,r,w,s] ~ dbern(muc2500[u,t,r,w,s])   # presence/absence each year on cam
+    muc2500[u,t,r,w,s] <- z2500[u,t,s]*pcam2500[u,t,r,w,s]  # true occupancy in the grid cell where camera was placed * probability of detection
+    logit(pcam2500[u,t,r,w,s]) <- c0cams2500[t,s] + c12500[s]*scancov[u,r,t] + c22500[s]*ssdcancov[u,r,t] + c32500[s]*prevcamdet[u,t,r,w,s]
+    } #s
+    } #w
+    } #t
+    } #r
+    } #u
+    
+    # Observation model for track plates
+    for (u in 1:U){                   # For each unit
+    for (r in 1:R){                   # For each station
+    for (w in 1:W){                   # For each week/check
+    for (s in 1:S){                   # For each species
+    for (t in 1:TT1){                 # For each year [second half of study]
+    ytracks2500[u,t,r,w,s] ~ dbern(mut2500[u,t,r,w,s]) # presence/absence each year
+    mut2500[u,t,r,w,s] <- z2500[u,t,s]*ptrack2500[u,t,r,w,s] # true occupancy * probability of detection
+    logit(ptrack2500[u,t,r,w,s]) <- b0tracks2500[t,s] + b12500[s]*scancov[u,r,t] + b22500[s]*ssdcancov[u,r,t] + b32500[s]*prevtrackdet[u,t,r,w,s]
+    } #t
+    } #s
+    } #w
+    } #r
+    } #u
+    
+     # Ecological submodel for occupancy (without projections)
+    for (s in 1:S){
+    for (u in 1:U){
+    for (t in 1:5){
+    z[u,t,s] ~ dbern(psi[u,t,s]) # Occupancy is bernoulli distributed (0/1)
+    logit(psi[u,t,s]) <- a0[t,s] + a1[s]*gcancov[u,t] + a2[s]*gsdcancov[u,t] + a3[s]*gsnow[u,t] + a4[s]*gtmin[u,t]+ a5[s]*timefire[u,t] 
+    } #g
+    } #s
+    } #t
+    
+     # Ecological submodel for occupancy (without projections)
+    for (s in 1:S){
+    for (u in 1:U){
+    for (t in 6:TT1){
+    z[u,t,s] ~ dbern(psi[u,t,s]) # Occupancy is bernoulli distributed (0/1)
+    logit(psi[u,t,s]) <- a0[t,s] + a1post[s]*gcancov[u,t] + a2post[s]*gsdcancov[u,t] + a3post[s]*gsnow[u,t] + a4post[s]*gtmin[u,t]+ a5post[s]*timefire[u,t] + a6post[s]*treemort[u,t] + a7post[s]*basalloss[u,t]
+    } #g
+    } #s
+    } #t
+    
+    # Ecological submodel for starting occupancy (without projections)
+    for (s in 1:S){
+    for (u in 1:U){
+    for (t in 1:5){
+    z2500[u,t,s] ~ dbern(psi2500[u,t,s]) # Occupancy in the first year is bernoulli distributed (0/1)
+    logit(psi2500[u,t,s]) <- a02500[t,s] + a12500[s]*gcancov2500[u,t] + a22500[s]*gsdcancov2500[u,t] + a32500[s]*gsnow2500[u,t] + a42500[s]*gtmin2500[u,t]+ a52500[s]*timefire2500[u,t]
+    } #t
+    } #g
+    } #s
+    
+     # Ecological submodel for occupancy (without projections)
+    for (s in 1:S){
+    for (u in 1:U){
+    for (t in 6:TT1){
+    z2500[u,t,s] ~ dbern(psi2500[u,t,s]) # Occupancy is bernoulli distributed (0/1)
+    logit(psi2500[u,t,s]) <- a02500[t,s] + a1post2500[s]*gcancov2500[u,t] + a2post2500[s]*gsdcancov2500[u,t] + a3post2500[s]*gsnow2500[u,t] + a4post2500[s]*gtmin2500[u,t]+ a5post2500[s]*timefire2500[u,t] + a6post2500[s]*treemort2500[u,t] + a7post2500[s]*basalloss2500[u,t]
+    } #g
+    } #s
+    } #t
+
+
+    # Specify priors
+    for(s in 1:S){
+    for(t in 1:TT1){ # 5 years of camera data
+    a0[t,s] ~ dnorm(0,2)
+    a02500[t,s] ~ dnorm(0, 2)
+    c0cams[t,s] ~ dnorm(c0.mu[s], c0.tau[s])T(-10,10)
+    c0cams2500[t,s] ~ dnorm(c0.mu2500[s], c0.tau2500[s])T(-10,10)
+    } #t
+    for(t in 1:TT1){ # Preparing intercept as a random effect
+    b0tracks[t,s] ~ dnorm(b0.mu[s], b0.tau[s])T(-10,10)
+    b0tracks2500[t,s] ~ dnorm(b0.mu2500[s], b0.tau2500[s])T(-10,10)
+    } #t
+    b1[s] ~ dnorm(0, 0.01)
+    b2[s] ~ dnorm(0, 0.01)
+    b3[s] ~ dnorm(0, 0.01)
+    c1[s] ~ dnorm(0, 0.01)
+    c2[s] ~ dnorm(0, 0.01)
+    c3[s] ~ dnorm(0, 0.01)
+    b12500[s] ~ dnorm(0, 0.01)
+    b22500[s] ~ dnorm(0, 0.01)
+    b32500[s] ~ dnorm(0, 0.01)
+    c12500[s] ~ dnorm(0, 0.01)
+    c22500[s] ~ dnorm(0, 0.01)
+    c32500[s] ~ dnorm(0, 0.01)
+    a1[s] ~ dnorm(0, 0.01)
+    a2[s] ~ dnorm(0, 0.01)
+    a3[s] ~ dnorm(0, 0.01)
+    a4[s] ~ dnorm(0, 0.01)
+    a5[s] ~ dnorm(0, 0.01)
+    a6[s] ~ dnorm(0, 0.01)
+    a7[s] ~ dnorm(0, 0.01)
+    a1post[s] ~ dnorm(0, 0.01)
+    a2post[s] ~ dnorm(0, 0.01)
+    a3post[s] ~ dnorm(0, 0.01)
+    a4post[s] ~ dnorm(0, 0.01)
+    a5post[s] ~ dnorm(0, 0.01)
+    a6post[s] ~ dnorm(0, 0.01)
+    a7post[s] ~ dnorm(0, 0.01)
+    a12500[s] ~ dnorm(0, 0.01)
+    a22500[s] ~ dnorm(0, 0.01)
+    a32500[s] ~ dnorm(0, 0.01)
+    a42500[s] ~ dnorm(0, 0.01)
+    a52500[s] ~ dnorm(0, 0.01)
+    a1post2500[s] ~ dnorm(0, 0.01)
+    a2post2500[s] ~ dnorm(0, 0.01)
+    a3post2500[s] ~ dnorm(0, 0.01)
+    a4post2500[s] ~ dnorm(0, 0.01)
+    a5post2500[s] ~ dnorm(0, 0.01)
+    a6post2500[s] ~ dnorm(0, 0.01)
+    a7post2500[s] ~ dnorm(0, 0.01)
+    b0.mu[s] ~ dnorm(0,2)
+    b0.tau[s] <- pow(b0.sd[s], -2)
+    b0.sd[s] ~ dunif(0,5)
+    c0.mu[s] ~ dnorm(0,2)
+    c0.tau[s] <- pow(c0.sd[s], -2)
+    c0.sd[s] ~ dunif(0,5)
+    b0.mu2500[s] ~ dnorm(0,2)
+    b0.tau2500[s] <- pow(b0.sd2500[s], -2)
+    b0.sd2500[s] ~ dunif(0,5)
+    c0.mu2500[s] ~ dnorm(0,2)
+    c0.tau2500[s] <- pow(c0.sd2500[s], -2)
+    c0.sd2500[s] ~ dunif(0,5)
+    } #s
+    
+    }
+    
